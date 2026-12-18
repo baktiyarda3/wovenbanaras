@@ -1,0 +1,10 @@
+# Robots.txt for Woven Banaras Handloom E-Commerce Platform
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
+
+Sitemap: https://wovenbanaras.com/sitemap.xml

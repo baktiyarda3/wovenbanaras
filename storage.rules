@@ -1,0 +1,56 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper to evaluate if the requester is logged in
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper to verify if the file belongs to the user's specific path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Helper to check for allowed file types (Images and PDF)
+    function isAllowedFileType() {
+      return request.resource.contentType.matches('image/jpeg') ||
+             request.resource.contentType.matches('image/png') ||
+             request.resource.contentType.matches('image/webp') ||
+             request.resource.contentType.matches('application/pdf');
+    }
+
+    // Helper to restrict file size to 5MB
+    function isAllowedFileSize() {
+      return request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Public Assets (Read-only for public, write for authenticated staff)
+    match /public/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isAllowedFileType() && isAllowedFileSize();
+    }
+
+    // User-specific uploads (e.g. Profile photos, KYC, dispatch requests)
+    match /users/{userId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) && isAllowedFileType() && isAllowedFileSize();
+    }
+
+    // Catalog & CMS static files (Saree fabrics, loom photos, home banner graphics)
+    match /catalog/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isAllowedFileType() && isAllowedFileSize();
+    }
+
+    match /uploads/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isAllowedFileType() && isAllowedFileSize();
+    }
+
+    // Backup Files (Restrict to admin only)
+    match /backups/{allPaths=**} {
+      allow read, write: if isAuthenticated() && request.auth.token.role == 'admin';
+    }
+  }
+}

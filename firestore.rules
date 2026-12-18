@@ -1,0 +1,830 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // 2. Global Reusable Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+             (
+               (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin") ||
+               request.auth.token.email == "admin@wovenbanaras.com" ||
+               request.auth.token.email == "baktiyarda3@gmail.com"
+             );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Validation Helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 256 &&
+             data.role in ['admin', 'customer'] &&
+             data.createdAt is string &&
+             (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 128)) &&
+             (!('status' in data) || (data.status in ['active', 'suspended', 'pending']));
+    }
+
+    function isValidSareeProduct(data) {
+      return data.keys().hasAll(['id', 'name', 'price', 'sku']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 256 &&
+             data.price is number && data.price >= 0 &&
+             data.sku is string && data.sku.size() <= 64;
+    }
+
+    function isValidOffer(data) {
+      return data.keys().hasAll(['id', 'code', 'title', 'discountType', 'discountValue']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.code is string && data.code.size() <= 32 &&
+             data.title is string && data.title.size() <= 128 &&
+             data.discountType in ['percentage', 'fixed'] &&
+             data.discountValue is number && data.discountValue >= 0;
+    }
+
+    function isValidHomepageBanner(data) {
+      return data.keys().hasAll(['id', 'title', 'desktopImage', 'enabled', 'position', 'displayOrder']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.title is string && data.title.size() <= 256 &&
+             data.desktopImage is string && data.desktopImage.size() <= 2048 &&
+             data.enabled is bool &&
+             data.position in ['hero', 'middle', 'bottom'] &&
+             data.displayOrder is number;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'userId', 'items', 'total', 'status', 'createdAt']) &&
+             data.id is string &&
+             data.userId is string &&
+             data.total is number &&
+             data.status is string &&
+             data.createdAt is string;
+    }
+
+    function isValidRefund(data) {
+      return data.keys().hasAll(['id', 'orderId', 'amount', 'status', 'type', 'createdAt']) &&
+             data.id is string &&
+             data.orderId is string &&
+             data.amount is number &&
+             data.status is string &&
+             data.type is string &&
+             data.createdAt is string;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['id', 'name', 'date', 'status', 'type']) &&
+             data.id is string &&
+             data.name is string &&
+             data.date is string &&
+             data.status in ['completed', 'failed', 'processing'] &&
+             data.type in ['manual', 'auto'];
+    }
+
+    function isValidBackupLog(data) {
+      return data.keys().hasAll(['id', 'operation', 'status', 'timestamp']) &&
+             data.id is string &&
+             data.operation in ['backup', 'restore'] &&
+             data.status in ['started', 'completed', 'failed'] &&
+             data.timestamp is string;
+    }
+
+    function isValidBackupSettings(data) {
+      return data.keys().hasAll(['id', 'autoBackupEnabled']) &&
+             data.id is string &&
+             data.autoBackupEnabled is bool;
+    }
+
+    function isValidProductCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'displayOrder', 'enabled', 'createdAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 128 &&
+             data.slug is string && data.slug.size() <= 128 &&
+             data.displayOrder is number &&
+             data.enabled is bool &&
+             data.createdAt is string;
+    }
+
+    function isValidCustomerPoints(data) {
+      return data.keys().hasAll(['userId', 'totalPoints', 'availablePoints', 'referralCode', 'vipTier', 'vipProgressSpent']) &&
+             data.userId is string &&
+             data.totalPoints is number && data.totalPoints >= 0 &&
+             data.availablePoints is number && data.availablePoints >= 0 &&
+             data.referralCode is string && data.referralCode.size() > 0 &&
+             data.vipTier is string &&
+             data.vipProgressSpent is number && data.vipProgressSpent >= 0;
+    }
+
+    function isValidRewardHistory(data) {
+      return data.keys().hasAll(['id', 'userId', 'rewardType', 'pointsCost', 'status', 'code', 'createdAt']) &&
+             data.id is string &&
+             data.userId is string &&
+             data.rewardType is string &&
+             data.pointsCost is number && data.pointsCost >= 0 &&
+             data.status is string &&
+             data.code is string &&
+             data.createdAt is string;
+    }
+
+    function isValidReferral(data) {
+      return data.keys().hasAll(['id', 'referrerId', 'referredEmail', 'codeUsed', 'status', 'createdAt']) &&
+             data.id is string &&
+             data.referrerId is string &&
+             data.referredEmail is string &&
+             data.codeUsed is string &&
+             data.status is string &&
+             data.createdAt is string;
+    }
+
+    function isValidWishlist(data) {
+      return data.keys().hasAll(['productId', 'addedAt', 'userId']) &&
+             data.keys().size() == 3 &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.addedAt is string && data.addedAt.size() <= 64;
+    }
+
+    function isValidCompare(data) {
+      return data.keys().hasAll(['productId', 'addedAt', 'userId']) &&
+             data.keys().size() == 3 &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.addedAt is string && data.addedAt.size() <= 64;
+    }
+
+    function isValidRecentlyViewed(data) {
+      return data.keys().hasAll(['productId', 'viewedAt', 'userId']) &&
+             data.keys().size() == 3 &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.viewedAt is string && data.viewedAt.size() <= 64;
+    }
+
+    function isValidRecentlyViewedUpdate(data) {
+      return data.keys().hasAll(['viewedAt']) &&
+             data.viewedAt is string && data.viewedAt.size() <= 64 &&
+             (!('productId' in data) || (data.productId is string && data.productId.size() <= 128)) &&
+             (!('userId' in data) || (data.userId == request.auth.uid));
+    }
+
+    function isValidWishlistSettings(data) {
+      return data.keys().hasAll(['wishlist', 'compare', 'recentlyViewed']) &&
+             data.keys().size() == 3 &&
+             data.wishlist.isEnabled is bool && data.wishlist.maxItems is number &&
+             data.compare.isEnabled is bool && data.compare.maxItems is number &&
+             data.recentlyViewed.isEnabled is bool && data.recentlyViewed.maxItems is number;
+    }
+
+    function isValidNotificationTemplate(data) {
+      return data.keys().hasAll(['id', 'name', 'event', 'content', 'channel']) &&
+             data.id is string &&
+             data.name is string &&
+             data.event is string &&
+             data.content is string &&
+             data.channel in ['email', 'sms', 'whatsapp', 'push'];
+    }
+
+    function isValidPushNotification(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'status', 'createdAt']) &&
+             data.id is string &&
+             data.title is string &&
+             data.message is string &&
+             data.status in ['draft', 'scheduled', 'sending', 'sent', 'failed'] &&
+             data.createdAt is string;
+    }
+
+    function isValidNotificationLog(data) {
+      return data.keys().hasAll(['id', 'recipient', 'channel', 'status', 'sentTime']) &&
+             data.id is string &&
+             data.recipient is string &&
+             data.channel in ['email', 'sms', 'whatsapp', 'push'] &&
+             data.status in ['queued', 'sent', 'delivered', 'opened', 'clicked', 'failed'] &&
+             data.sentTime is string;
+    }
+
+    function isValidNotificationSettings(data) {
+      return data.keys().hasAll(['id', 'fcmEnabled', 'globalEnabled', 'updatedAt']) &&
+             data.id is string &&
+             data.fcmEnabled is bool &&
+             data.globalEnabled is bool &&
+             data.updatedAt is string;
+    }
+
+    function isValidSplashSettings(data) {
+      return data.keys().hasAll(['enabled', 'isDefault', 'updatedAt']) &&
+             data.enabled is bool &&
+             data.isDefault is bool &&
+             data.updatedAt is string &&
+             (!('logoUrl' in data) || data.logoUrl is string) &&
+             (!('backgroundColor' in data) || data.backgroundColor is string) &&
+             (!('loadingText' in data) || data.loadingText is string) &&
+             (!('loadingAnimation' in data) || data.loadingAnimation in ['slide', 'spin', 'pulse', 'none']) &&
+             (!('imageUrl' in data) || data.imageUrl is string);
+    }
+
+    function isValidGiftCard(data) {
+      return data.keys().hasAll(['id', 'title', 'code', 'amount', 'status']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.title is string && data.title.size() <= 256 &&
+             data.code is string && data.code.size() <= 64 &&
+             data.amount is number && data.amount >= 0 &&
+             data.status in ['active', 'expired', 'redeemed', 'disabled'] &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1024)) &&
+             (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
+             (!('expiryDate' in data) || (data.expiryDate is string)) &&
+             (!('usageLimit' in data) || (data.usageLimit is number)) &&
+             (!('usedCount' in data) || (data.usedCount is number));
+    }
+
+    function isValidScheduledCampaign(data) {
+      return data.keys().hasAll(['id', 'name', 'notificationId', 'scheduledAt', 'status', 'createdAt']) &&
+             data.id is string &&
+             data.name is string &&
+             data.notificationId is string &&
+             data.scheduledAt is string &&
+             data.status in ['active', 'completed', 'paused'] &&
+             data.createdAt is string;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['email', 'subscribedAt']) &&
+             data.email is string && data.email.size() <= 256 &&
+             data.subscribedAt is string && data.subscribedAt.size() <= 64 &&
+             (!('source' in data) || (data.source is string && data.source.size() <= 128));
+    }
+
+    function isValidFooterClick(data) {
+      return data.keys().hasAll(['linkLabel', 'linkUrl', 'timestamp']) &&
+             data.linkLabel is string && data.linkLabel.size() <= 256 &&
+             data.linkUrl is string && data.linkUrl.size() <= 2048 &&
+             data.timestamp is string && data.timestamp.size() <= 64;
+    }
+
+    function isValidFAQItem(data) {
+      return data.keys().hasAll(['id', 'question', 'answer', 'category']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.question is string && data.question.size() <= 1024 &&
+             data.answer is string && data.answer.size() <= 4096 &&
+             data.category in ["Orders", "Shipping", "Payments", "Returns", "Products", "General"] &&
+             (!('displayOrder' in data) || data.displayOrder is number);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['id', 'orderId', 'reason', 'type', 'status', 'createdAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.orderId is string && data.orderId.size() <= 128 &&
+             data.reason is string && data.reason.size() <= 4096 &&
+             data.type in ["return", "exchange", "ticket"] &&
+             data.status in ["pending", "processing", "resolved", "rejected"] &&
+             data.createdAt is string && data.createdAt.size() <= 64 &&
+             (!('customerEmail' in data) || data.customerEmail is string) &&
+             (!('customerPhone' in data) || data.customerPhone is string) &&
+             (!('images' in data) || data.images is list) &&
+             (!('refundStatus' in data) || data.refundStatus in ["Pending", "Approved", "Processed", "Rejected"]) &&
+             (!('refundAmount' in data) || data.refundAmount is number) &&
+             (!('refundDate' in data) || data.refundDate is string);
+    }
+
+    // 4. User Profiles Collection
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      // Allow any signed-in user to list admins to support "first user is admin" check
+      allow list: if isAdmin() || (isSignedIn() && resource.data.role == "admin") || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if (isAdmin() || isOwner(userId)) && 
+                    isValidUserProfile(incoming()) &&
+                    incoming().role == existing().role && 
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+
+      // Nested Subcollections
+      match /cart/{cartId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      match /wishlist/{wishId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      match /saveForLater/{saveId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      match /notifications/{notifId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // 5. Products Collection
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /reviews/{reviewId} {
+        allow read: if true;
+        allow create: if isSignedIn();
+        allow update: if isAdmin() || isOwner(resource.data.customerId) || isOwner(resource.data.userId);
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 6. Categories Collection
+    match /categories/{catId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /product_categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidProductCategory(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 7. Orders & Fulfillment
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidOrder(incoming()) && incoming().userId == request.auth.uid;
+      allow update: if (isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid)) && 
+                    isValidOrder(incoming()) &&
+                    incoming().userId == existing().userId &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /order_history/{historyId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /refunds/{refundId} {
+      allow read: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.customerId == request.auth.uid));
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /payment_sessions/{sessionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || request.resource.data.userId == request.auth.uid));
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.customerId == request.auth.uid));
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /payment_logs/{logId} {
+      allow read: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.customerId == request.auth.uid));
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /returns/{returnId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    // 8. Coupons, Gift Cards & CMS Collections
+    match /coupons/{couponId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /giftCards/{cardId} {
+      allow read: if isAdmin() || isSignedIn();
+      allow create: if isAdmin() && isValidGiftCard(incoming()) && 
+                     incoming().createdAt == request.time && 
+                     incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidGiftCard(incoming()) && 
+                     incoming().updatedAt == request.time &&
+                     incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /customerGiftCards/{userCardId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /promotions/{promoId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /ai_promotions/{id} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /homepage_banners/{bannerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /homepage_sections/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /homepage_featured_categories/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /homepage_collections/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /homepage_testimonials/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /homepage_settings/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    match /announcements/{annId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // CMS Configs
+    match /cms_homepage/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_navigation/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_footer/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /newsletter_subscribers/{subId} {
+      allow read, delete: if isAdmin();
+      allow create: if isValidNewsletterSubscriber(incoming());
+      allow update: if isAdmin();
+    }
+    match /footer_clicks/{clickId} {
+      allow read, delete: if isAdmin();
+      allow create: if isValidFooterClick(incoming());
+      allow update: if isAdmin();
+    }
+    match /cms_branding/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_policies/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_seo/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /seo_settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /page_seo/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /product_seo/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /category_seo/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /redirects/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_search/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_checkout_config/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_product_spec_template/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cms_drape_spec_template/{id} { allow read: if true; allow write: if isAdmin(); }
+    
+    match /media_library/{fileId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // 9. Inventory Management
+    match /inventory/{inventoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /inventory_history/{historyId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    
+    // System & Diagnostics
+    match /diagnostics/{id} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    
+    // 10. Shipping Management
+    match /shipping_methods/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /shipping_zones/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /shipping_rates/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /shipping_settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /tracking/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /store_settings/{settingsId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/authentication {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/{settingsId} {
+      allow read: if true;
+      allow write: if isAdmin() || settingsId == "email_otp";
+      
+      match /{allChildren=**} {
+        allow read: if true;
+        allow write: if isAdmin() || settingsId == "email_otp";
+      }
+    }
+    
+    match /payment_settings/{settingsId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /payment_transactions/{transactionId} {
+      allow read: if isAdmin();
+      allow write: if isSignedIn();
+    }
+
+    // Search Collections
+    match /search_settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /search_history/{id} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update: if isSignedIn() && (incoming().userId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+    match /trending_searches/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /popular_searches/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /search_analytics/{id} {
+      allow read: if isAdmin();
+      allow write: if true;
+    }
+    match /synonyms/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Wishlist, Compare, Recently Viewed
+    match /wishlists/{id} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(id) && isValidWishlist(incoming());
+      allow update: if isSignedIn() && isValidId(id) && isValidWishlist(incoming()) && (
+        (resource.data.userId == request.auth.uid && incoming().userId == resource.data.userId) || isAdmin()
+      );
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /compare_lists/{id} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(id) && isValidCompare(incoming());
+      allow update: if isSignedIn() && isValidId(id) && isValidCompare(incoming()) && (
+        (resource.data.userId == request.auth.uid && incoming().userId == resource.data.userId) || isAdmin()
+      );
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /recently_viewed/{id} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(id) && isValidRecentlyViewed(incoming());
+      allow update: if isSignedIn() && isValidId(id) && isValidRecentlyViewedUpdate(incoming()) && (
+        (resource.data.userId == request.auth.uid && incoming().userId == resource.data.userId) || isAdmin()
+      );
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /wishlist_settings/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(id) && isValidWishlistSettings(incoming());
+      allow delete: if isAdmin();
+    }
+    
+    match /test/{id} {
+      allow read: if true;
+    }
+
+    // Backup & Restore
+    match /activity_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn();
+    }
+
+    match /backups/{backupId} {
+      allow read, write: if isAdmin();
+    }
+    match /backup_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+    match /restore_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+    match /backup_settings/{settingsId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /loyalty_settings/{settingsId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /customer_points/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isSignedIn() && isOwner(userId) && isValidCustomerPoints(incoming());
+      allow update: if (isOwner(userId) || isAdmin()) && isValidCustomerPoints(incoming());
+      allow delete: if isAdmin();
+
+      match /history/{historyId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isSignedIn() && isOwner(userId);
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /reward_history/{rewardId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && (incoming().userId == request.auth.uid || isAdmin()) && isValidRewardHistory(incoming());
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin()) && isValidRewardHistory(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /referrals/{referralId} {
+      allow read: if isSignedIn() && (resource.data.referrerId == request.auth.uid || resource.data.referredId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidReferral(incoming());
+      allow update: if isSignedIn() && (resource.data.referrerId == request.auth.uid || isAdmin()) && isValidReferral(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /vip_levels/{tierId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 11. Marketing Automation & Push
+    match /notification_templates/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidNotificationTemplate(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /push_notifications/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidPushNotification(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /scheduled_notifications/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidScheduledCampaign(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /notification_history/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidNotificationLog(incoming());
+      allow update, delete: if isAdmin();
+    }
+
+    match /notification_settings/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidNotificationSettings(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Deprecated Automation Rules (Forward compatible)
+    match /email_templates/{id} { allow read, write: if isAdmin(); }
+    match /sms_templates/{id} { allow read, write: if isAdmin(); }
+    match /whatsapp_templates/{id} { allow read, write: if isAdmin(); }
+    match /automation_settings/{id} { allow read, write: if isAdmin(); }
+
+    match /splash_settings/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidSplashSettings(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 12. Review Spam Prevention
+    match /reviewLikes/{likeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && 
+                    likeId == (incoming().reviewId + "_" + request.auth.uid) &&
+                    incoming().userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /reviewDislikes/{dislikeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && 
+                    dislikeId == (incoming().reviewId + "_" + request.auth.uid) &&
+                    incoming().userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /otp_verifications/{id} {
+      allow read, write: if true;
+    }
+
+    match /otp_logs/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /email_otp_verifications/{id} {
+      allow read, write: if true;
+    }
+
+    match /auth_logs/{id} {
+      allow read, create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /email_otp_logs/{id} {
+      allow read, create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /DesktopHeaderNavigation/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /MobileDrawerNavigation/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /MobileBottomNavigation/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && isValidFAQItem(incoming());
+    }
+
+    match /support_tickets/{ticketId} {
+      allow read: if true;
+      allow create: if isValidSupportTicket(incoming());
+      allow update, delete: if isAdmin() && isValidSupportTicket(incoming());
+    }
+
+    match /app_config/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /custom_themes/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /social_accounts/{id} {
+      allow read, write: if true;
+    }
+
+    match /social_posts/{id} {
+      allow read, write: if true;
+    }
+
+    match /social_library/{id} {
+      allow read, write: if true;
+    }
+
+    match /ai_carousel_campaigns/{id} {
+      allow read, write: if true;
+    }
+  }
+}

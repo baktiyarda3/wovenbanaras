@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "GiftCard": {
+      "title": "Gift Card",
+      "description": "Digital gift card for store credit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "code": { "type": "string" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "expired", "redeemed", "disabled"] },
+        "expiryDate": { "type": "string" },
+        "usageLimit": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "code", "amount", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Represents a customer order.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "status": { "type": "string" },
+        "total": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "status", "total", "createdAt"]
+    },
+    "CustomerGiftCard": {
+      "title": "Customer Gift Card",
+      "description": "Gift card redeemed by a customer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "giftCardId": { "type": "string" },
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "originalAmount": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "currency": { "type": "string" },
+        "redeemedAt": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "used", "expired", "disabled"] }
+      },
+      "required": ["id", "userId", "giftCardId", "code", "originalAmount", "remainingBalance", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Represents an app notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title", "message", "type", "read", "createdAt"]
+    },
+    "ProductReview": {
+      "title": "Product Review",
+      "description": "Represents a customer review for a product.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "rating": { "type": "number" },
+        "title": { "type": "string" },
+        "review": { "type": "string" },
+        "images": { "type": "array" },
+        "verifiedPurchase": { "type": "boolean" },
+        "recommended": { "type": "boolean" },
+        "helpfulCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "reported"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["customerId", "customerName", "rating", "title", "review", "verifiedPurchase", "recommended", "helpfulCount", "status"]
+    },
+    "AuthSettings": {
+      "title": "Authentication Settings",
+      "description": "Dynamic toggles for system-wide login methods and OTP provider config.",
+      "type": "object",
+      "properties": {
+        "googleLogin": { "type": "boolean" },
+        "emailOtp": { "type": "boolean" },
+        "mobileOtp": { "type": "boolean" },
+        "emailPassword": { "type": "boolean" },
+        "guestCheckout": { "type": "boolean" },
+        "otpProvider": { "type": "string" },
+        "firebase": { "type": "object" },
+        "msg91": { "type": "object" },
+        "fast2sms": { "type": "object" },
+        "twilio": { "type": "object" },
+        "custom": { "type": "object" }
+      },
+      "required": ["googleLogin", "emailOtp", "mobileOtp", "emailPassword", "guestCheckout"]
+    },
+    "OtpLog": {
+      "title": "OTP Provider Transaction Log",
+      "description": "Records all outgoing OTP deliveries, latencies, responses, and errors.",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string" },
+        "provider": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "responseTime": { "type": "number" },
+        "error": { "type": "string" },
+        "response": { "type": "string" }
+      },
+      "required": ["phone", "provider", "status", "timestamp", "responseTime"]
+    },
+    "OtpVerification": {
+      "title": "OTP Verification",
+      "description": "Active secure validation session for email or phone logins.",
+      "type": "object",
+      "properties": {
+        "target": { "type": "string" },
+        "type": { "type": "string", "enum": ["email", "phone"] },
+        "otp": { "type": "string" },
+        "expiresAt": { "type": "string" },
+        "lastSentAt": { "type": "string" },
+        "requestsThisHour": { "type": "number" },
+        "hourWindowStart": { "type": "string" },
+        "attempts": { "type": "number" }
+      },
+      "required": ["target", "type", "otp", "expiresAt", "lastSentAt", "requestsThisHour", "hourWindowStart", "attempts"]
+    },
+    "NavigationItem": {
+      "title": "Navigation Item",
+      "description": "CMS-driven navigation link element with recursive children structure.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "slug": { "type": "string" },
+        "icon": { "type": "string" },
+        "iconLibrary": { "type": "string" },
+        "type": { "type": "string" },
+        "parentId": { "type": "string" },
+        "order": { "type": "number" },
+        "badge": { "type": "string" },
+        "visibility": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "roles": { "type": "array" },
+        "openInNewTab": { "type": "boolean" },
+        "children": { "type": "array" }
+      },
+      "required": ["id", "title", "slug", "icon", "iconLibrary", "type", "order", "enabled"]
+    },
+    "NewsletterSubscriber": {
+      "title": "Newsletter Subscriber",
+      "description": "Represents a newsletter email subscriber.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "subscribedAt": { "type": "string" },
+        "source": { "type": "string" }
+      },
+      "required": ["email", "subscribedAt"]
+    },
+    "FooterClickEvent": {
+      "title": "Footer Click Analytics Event",
+      "description": "Represents a tracked click event from the footer links.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "linkLabel": { "type": "string" },
+        "linkUrl": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["linkLabel", "linkUrl", "timestamp"]
+    },
+    "FAQItem": {
+      "title": "FAQ Item",
+      "description": "Knowledge base article or frequently asked question.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "question": { "type": "string" },
+        "answer": { "type": "string" },
+        "category": { "type": "string", "enum": ["Orders", "Shipping", "Payments", "Returns", "Products", "General"] },
+        "displayOrder": { "type": "number" }
+      },
+      "required": ["id", "question", "answer", "category"]
+    },
+    "SupportTicket": {
+      "title": "Support Ticket",
+      "description": "Customer return, exchange, or support request ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderId": { "type": "string" },
+        "reason": { "type": "string" },
+        "type": { "type": "string", "enum": ["return", "exchange", "ticket"] },
+        "status": { "type": "string", "enum": ["pending", "processing", "resolved", "rejected"] },
+        "createdAt": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "images": { "type": "array" },
+        "refundStatus": { "type": "string", "enum": ["Pending", "Approved", "Processed", "Rejected"] },
+        "refundAmount": { "type": "number" },
+        "refundDate": { "type": "string" }
+      },
+      "required": ["id", "orderId", "reason", "type", "status", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "Application Config",
+      "description": "System-wide application configurations like active theme.",
+      "type": "object",
+      "properties": {
+        "activeTheme": { "type": "string" }
+      },
+      "required": ["activeTheme"]
+    },
+    "CustomTheme": {
+      "title": "Custom Theme",
+      "description": "Admin created custom theme definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "colors": { "type": "object" },
+        "fonts": { "type": "object" },
+        "buttonStyle": { "type": "string" },
+        "cardStyle": { "type": "string" },
+        "borderRadius": { "type": "number" },
+        "iconStyle": { "type": "string" },
+        "headerStyle": { "type": "string" },
+        "footerStyle": { "type": "string" },
+        "isCustom": { "type": "boolean" }
+      },
+      "required": ["id", "name", "colors", "fonts", "buttonStyle", "cardStyle", "borderRadius"]
+    },
+    "AIPromotionCampaign": {
+      "title": "AI Promotion Campaign",
+      "description": "Represents an AI-generated luxury promotional campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "productSku": { "type": "string" },
+        "productCategory": { "type": "string" },
+        "productPrice": { "type": "number" },
+        "productImageUrl": { "type": "string" },
+        "campaignType": { "type": "string" },
+        "platforms": { "type": "array" },
+        "headline": { "type": "string" },
+        "subHeading": { "type": "string" },
+        "cta": { "type": "string" },
+        "shortCaption": { "type": "string" },
+        "longCaption": { "type": "string" },
+        "hashtags": { "type": "array" },
+        "seoKeywords": { "type": "array" },
+        "altText": { "type": "string" },
+        "offerBadge": { "type": "string" },
+        "luxuryTagline": { "type": "string" },
+        "creatives": { "type": "object" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "productId", "productName", "campaignType", "platforms", "headline", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "System config collections containing active theme."
+    },
+    "/custom_themes/{themeId}": {
+      "schema": { "$ref": "#/entities/CustomTheme" },
+      "description": "Collection of admin-created custom themes."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FAQItem" },
+      "description": "Collection of frequently asked questions."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Collection of customer support and return tickets."
+    },
+    "/newsletter_subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Collection of newsletter subscriber emails."
+    },
+    "/footer_clicks/{clickId}": {
+      "schema": { "$ref": "#/entities/FooterClickEvent" },
+      "description": "Analytics collection tracking footer link clicks."
+    },
+    "/DesktopHeaderNavigation/{itemId}": {
+      "schema": { "$ref": "#/entities/NavigationItem" },
+      "description": "CMS collection for the desktop header navigation links."
+    },
+    "/MobileDrawerNavigation/{itemId}": {
+      "schema": { "$ref": "#/entities/NavigationItem" },
+      "description": "CMS collection for the mobile drawer side menu links."
+    },
+    "/MobileBottomNavigation/{itemId}": {
+      "schema": { "$ref": "#/entities/NavigationItem" },
+      "description": "CMS collection for the mobile bottom nav bar items."
+    },
+    "/products/{productId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Collection of product reviews."
+    },
+    "/giftCards/{cardId}": {
+      "schema": { "$ref": "#/entities/GiftCard" },
+      "description": "Collection of digital gift cards."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Collection of orders."
+    },
+    "/customerGiftCards/{userCardId}": {
+      "schema": { "$ref": "#/entities/CustomerGiftCard" },
+      "description": "Collection of gift cards redeemed by customers."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Collection of notifications."
+    },
+    "/settings/authentication": {
+      "schema": { "$ref": "#/entities/AuthSettings" },
+      "description": "Document managing dynamic login method toggles."
+    },
+    "/otp_verifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/OtpVerification" },
+      "description": "Transient active OTP sessions and rate limiting logs."
+    },
+    "/otp_logs/{logId}": {
+      "schema": { "$ref": "#/entities/OtpLog" },
+      "description": "Database containing full operational logs for SMS provider routing."
+    },
+    "/payment_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PaymentSession" },
+      "description": "Collection of pending and processed checkout payment sessions."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Collection of verified payment transactions."
+    },
+    "/payment_logs/{logId}": {
+      "schema": { "$ref": "#/entities/PaymentLog" },
+      "description": "Collection of gateway transaction audit logs."
+    },
+    "/refunds/{refundId}": {
+      "schema": { "$ref": "#/entities/Refund" },
+      "description": "Collection of customer refunds."
+    },
+    "/ai_promotions/{id}": {
+      "schema": { "$ref": "#/entities/AIPromotionCampaign" },
+      "description": "Collection of AI-generated marketing campaigns."
+    }
+  }
+}

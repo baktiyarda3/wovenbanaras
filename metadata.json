@@ -1,0 +1,6 @@
+{
+  "name": "Woven Banaras",
+  "description": "A premium boutique featuring a future-proof OTP Provider Management System (Firebase, MSG91, Fast2SMS, Twilio, Custom API) and an integrated administrative dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

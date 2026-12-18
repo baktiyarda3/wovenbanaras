@@ -1,0 +1,95 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-sans-custom, "Helvetica Neue", Arial, "Inter", system-ui, sans-serif);
+  --font-serif: var(--font-serif-custom, "Georgia", "Cormorant Garamond", serif);
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  
+  --color-luxury-black: var(--color-luxury-black-custom, #111111);
+  --color-luxury-gold: var(--color-luxury-gold-custom, #C8A96A);
+  --color-luxury-gold-light: var(--color-luxury-gold-light-custom, #DFCDA6);
+  --color-luxury-cream: var(--color-luxury-cream-custom, #FAF9F6);
+  --color-luxury-gray-dark: var(--color-luxury-gray-dark-custom, #222222);
+  --color-luxury-gray-light: var(--color-luxury-gray-light-custom, #F9F9F9);
+  --color-luxury-border: var(--color-luxury-border-custom, #E5E5E5);
+}
+
+@layer base {
+  body {
+    @apply bg-white text-luxury-black font-sans antialiased selection:bg-luxury-gold/30 selection:text-luxury-black;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif tracking-widest uppercase;
+  }
+}
+
+/* Custom premium scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFFFFF;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #111111;
+  border-radius: 0px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #C8A96A;
+}
+
+/* Smooth zoom on hover for hero image containers */
+.luxury-image-zoom {
+  @apply overflow-hidden;
+}
+.luxury-image-zoom img {
+  @apply transition-transform duration-700 ease-out;
+}
+.luxury-image-zoom:hover img {
+  @apply scale-105;
+}
+
+/* Custom CSS Keyframe Animations */
+@keyframes spin-slow {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes loading-slide {
+  0% { left: -100%; width: 50%; }
+  50% { left: 30%; width: 30%; }
+  100% { left: 100%; width: 50%; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tracking-wide {
+  from { tracking-spacing: 0.1em; opacity: 0; }
+  to { tracking-spacing: 0.4em; opacity: 1; }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 20s linear infinite;
+}
+
+.animate-loading-slide {
+  animation: loading-slide 2.2s infinite ease-in-out;
+}
+
+.animate-fade-in {
+  animation: fade-in 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-tracking-wide {
+  animation: tracking-wide 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
